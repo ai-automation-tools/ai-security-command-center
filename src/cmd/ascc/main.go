@@ -30,7 +30,8 @@ const usage = `ascc decides what an AI agent may do, records it, and stops the a
 Usage:
   ascc decide    --request <file|->            answer one request; nothing is recorded
   ascc hook claude-code --agent <id> [--repo <dir>]
-                                               Claude Code PreToolUse hook: payload on stdin
+                                               Claude Code PreToolUse and PreSkillShellCommand
+                                               hook: payload on stdin
   ascc audit verify [--expect-head <hash>]     check the audit log's hash chain
   ascc kill <agent>                            suspend an agent: everything it asks for is denied.
                                                Prints the identities it uses, for you to rotate
@@ -202,7 +203,8 @@ func fail(stderr io.Writer, err error) int {
 	return 0
 }
 
-// hook answers one PreToolUse payload, following docs/reports/2026-claude-code-hook-contract.md:
+// hook answers one PreToolUse or PreSkillShellCommand payload, following
+// docs/reports/2026-claude-code-hook-contract.md:
 // a policy deny is exit 0 with the deny JSON, an allow is exit 0 with no output so Claude Code's own
 // permission rules still apply, and anything ascc can't do is stderr and exit 2, which also blocks.
 // Never exit 1: Claude Code lets the call through on it.

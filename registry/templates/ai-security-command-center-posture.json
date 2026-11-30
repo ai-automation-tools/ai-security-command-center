@@ -2,7 +2,7 @@
   "schemaVersion": "1.0",
   "id": "ai-security-command-center-posture",
   "name": "AI Security Command Center: Hook Posture Check",
-  "description": "Runs `ascc posture claude-code` and fails the run when a Claude Code agent in the ascc registry has a hook that doesn't enforce: not in managed settings, a matcher other than `*`, no `\"onFailure\": \"block\"`, not exec form, something switching it off, or the binary missing. It prints the reason for each agent. Reads the settings files and never writes them. Makes no network call. Needs the ascc binary, built with Go 1.26 or newer, and a folder set up as the README's quick start shows.",
+  "description": "Runs `ascc posture claude-code` and fails the run when a Claude Code agent in the ascc registry has a hook that doesn't enforce: not in managed settings, a matcher other than `*`, no `\"onFailure\": \"block\"`, not exec form, something switching it off, the binary missing, or no such hook on `PreSkillShellCommand` too while skill shell commands are on, so a skill's `!` lines run with no decision. It prints the reason for each agent. Reads the settings files and never writes them. Makes no network call. Needs the ascc binary, built with Go 1.26 or newer, and a folder set up as the README's quick start shows.",
   "runtime": "executable",
   "os": "cross-platform",
   "category": "monitoring",
@@ -54,5 +54,5 @@
     "retries": 0
   },
   "author": "ai-automation-tools",
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

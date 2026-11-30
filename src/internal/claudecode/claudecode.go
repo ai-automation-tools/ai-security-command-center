@@ -1,5 +1,5 @@
-// Package claudecode turns a Claude Code PreToolUse hook payload into a PDP request. The contract it
-// follows is docs/reports/2026-claude-code-hook-contract.md.
+// Package claudecode turns a Claude Code PreToolUse or PreSkillShellCommand hook payload into a PDP
+// request. The contract it follows is docs/reports/2026-claude-code-hook-contract.md.
 //
 // It does no file, network or clock access, so the WebAssembly demo can replay payloads through the
 // same code the hook runs.
@@ -54,8 +54,19 @@ func Map(raw []byte, o Options) (Call, error) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return Call{}, errors.New("hook payload isn't valid JSON")
 	}
-	if p.HookEventName != "PreToolUse" {
-		return Call{}, fmt.Errorf("hook payload is for event %q, not PreToolUse", p.HookEventName)
+	switch p.HookEventName {
+	case EventPreToolUse:
+	case EventSkillShellCommand:
+		// A skill's `!` command, run as the skill loads. Claude Code runs it through the Bash or
+		// PowerShell tool, so it is decided as that tool's call would be. Anything else is malformed.
+		if p.ToolName != "Bash" && p.ToolName != "PowerShell" {
+			return Call{}, errors.New("PreSkillShellCommand payload names neither Bash nor PowerShell as its tool")
+		}
+		if c, ok := p.ToolInput["command"].(string); !ok || strings.TrimSpace(c) == "" {
+			return Call{}, errors.New("PreSkillShellCommand payload has no command")
+		}
+	default:
+		return Call{}, fmt.Errorf("hook payload is for event %q, not PreToolUse or PreSkillShellCommand", p.HookEventName)
 	}
 	if p.ToolName == "" {
 		return Call{}, errors.New("hook payload has no tool_name")

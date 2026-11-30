@@ -5,8 +5,9 @@ import (
 	"testing"
 )
 
-// settingsFile builds a settings file holding one PreToolUse group. group and handler are JSON fragments
-// that replace the defaults when non-empty.
+// settingsFile builds a settings file holding the same group on PreToolUse and PreSkillShellCommand, as
+// the setup guide registers it. group and handler are JSON fragments that replace the defaults when
+// non-empty.
 func settingsFile(extra, group, handler string) []byte {
 	if group == "" {
 		group = `"matcher": "*",`
@@ -14,7 +15,67 @@ func settingsFile(extra, group, handler string) []byte {
 	if handler == "" {
 		handler = `"type": "command", "command": "ascc", "args": ["hook", "claude-code", "--agent", "dev-agent"], "timeout": 10, "onFailure": "block"`
 	}
-	return []byte(`{` + extra + `"hooks": {"PreToolUse": [{` + group + `"hooks": [{` + handler + `}]}]}}`)
+	g := `[{` + group + `"hooks": [{` + handler + `}]}]`
+	return []byte(`{` + extra + `"hooks": {"PreToolUse": ` + g + `, "PreSkillShellCommand": ` + g + `}}`)
+}
+
+// toolOnly is a managed file with the hook on PreToolUse alone, as every setup had it before 2.1.332.
+var toolOnly = []byte(`{"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{` + execForm + `, "onFailure": "block"}]}]}}`)
+
+// skillOnly registers the hook on PreSkillShellCommand alone; group and handler are as settingsFile's.
+func skillOnly(extra, group, handler string) []byte {
+	return []byte(strings.Replace(string(settingsFile(extra, group, handler)), `"PreToolUse"`, `"Unused"`, 1))
+}
+
+// A skill's shell commands get a decision only through a sound PreSkillShellCommand registration, or
+// don't run at all with managed settings' disableSkillShellExecution.
+func TestCheckPostureSkillShell(t *testing.T) {
+	off := []byte(`{"disableSkillShellExecution": true}`)
+	tests := []struct {
+		name     string
+		settings Settings
+		want     string // a piece of the reason; empty means the check passes
+	}{
+		{name: "both events in one file", settings: Settings{Managed: [][]byte{settingsFile("", "", "")}}},
+		{name: "each event in its own drop-in", settings: Settings{Managed: [][]byte{toolOnly, skillOnly("", "", "")}}},
+		{name: "skill shell switched off in managed settings", settings: Settings{Managed: [][]byte{toolOnly, off}}},
+		{name: "skill shell switched off in the same file", settings: Settings{Managed: [][]byte{
+			[]byte(strings.Replace(string(toolOnly), `{"hooks"`, `{"disableSkillShellExecution": true, "hooks"`, 1))}}},
+
+		{name: "PreToolUse only", settings: Settings{Managed: [][]byte{toolOnly}}, want: "registered on PreSkillShellCommand"},
+		{name: "PreSkillShellCommand only", settings: Settings{Managed: [][]byte{skillOnly("", "", "")}}, want: `no ascc hook for agent "dev-agent" is registered in managed settings`},
+		{name: "switched off only in user settings", settings: Settings{Managed: [][]byte{toolOnly}, User: off}, want: "registered on PreSkillShellCommand"},
+		{name: "switched off as a string", settings: Settings{Managed: [][]byte{toolOnly, []byte(`{"disableSkillShellExecution": "true"}`)}}, want: "registered on PreSkillShellCommand"},
+		{name: "switched off in the wrong case", settings: Settings{Managed: [][]byte{toolOnly, []byte(`{"disableskillshellexecution": true}`)}}, want: "registered on PreSkillShellCommand"},
+		{name: "switched off, then back on in a later drop-in", settings: Settings{Managed: [][]byte{
+			[]byte(strings.Replace(string(toolOnly), `{"hooks"`, `{"disableSkillShellExecution": true, "hooks"`, 1)),
+			[]byte(`{"disableSkillShellExecution": false}`)}}, want: "registered on PreSkillShellCommand"},
+		{name: "switched on, then off in a later drop-in", settings: Settings{Managed: [][]byte{toolOnly,
+			[]byte(`{"disableSkillShellExecution": false}`), off}}, want: "registered on PreSkillShellCommand"},
+		{name: "explicitly left on", settings: Settings{Managed: [][]byte{toolOnly, []byte(`{"disableSkillShellExecution": false}`)}}, want: "registered on PreSkillShellCommand"},
+		{name: "skill hook only in user settings", settings: Settings{Managed: [][]byte{toolOnly}, User: skillOnly("", "", "")}, want: "PreSkillShellCommand hook for agent \"dev-agent\" is registered only in user settings"},
+		{name: "skill hook without onFailure", settings: Settings{Managed: [][]byte{toolOnly, skillOnly("", "", execForm)}}, want: `managed PreSkillShellCommand hook for agent "dev-agent": "onFailure" isn't "block"`},
+		{name: "skill hook on Bash only", settings: Settings{Managed: [][]byte{toolOnly, skillOnly("", `"matcher": "Bash",`, "")}}, want: `PreSkillShellCommand hook for agent "dev-agent": its matcher is "Bash"`},
+		{name: "skill hook in the background", settings: Settings{Managed: [][]byte{toolOnly, skillOnly("", "", execForm+`, "onFailure": "block", "async": true`)}}, want: "background"},
+		{name: "skill hook for another agent", settings: Settings{Managed: [][]byte{toolOnly, skillOnly("", "",
+			`"type": "command", "command": "ascc", "args": ["hook", "claude-code", "--agent", "ci-agent"], "onFailure": "block"`)}}, want: "registered on PreSkillShellCommand"},
+		{name: "event name in another case", settings: Settings{Managed: [][]byte{toolOnly,
+			[]byte(strings.Replace(string(skillOnly("", "", "")), "PreSkillShellCommand", "preSkillShellCommand", 1))}}, want: "registered on PreSkillShellCommand"},
+		// Switching skill shell off doesn't excuse the tool hook.
+		{name: "skill shell off and no tool hook", settings: Settings{Managed: [][]byte{off}}, want: `no ascc hook for agent "dev-agent" is registered in managed settings`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			p := CheckPosture(tc.settings, "dev-agent", func(string) bool { return true })
+			reasons := strings.Join(p.Reasons, "; ")
+			switch {
+			case tc.want == "" && (!p.Pass || len(p.Reasons) != 0):
+				t.Fatalf("want a pass, got: %s", reasons)
+			case tc.want != "" && (p.Pass || !strings.Contains(reasons, tc.want)):
+				t.Fatalf("want a fail with %q, got pass=%v: %s", tc.want, p.Pass, reasons)
+			}
+		})
+	}
 }
 
 const execForm = `"type": "command", "command": "ascc", "args": ["hook", "claude-code", "--agent", "dev-agent"]`
@@ -98,13 +159,13 @@ func TestCheckPosture(t *testing.T) {
 
 // With two managed registrations, one sound one is enough; with none sound, the nearest miss is named.
 func TestCheckPostureSeveralRegistrations(t *testing.T) {
-	two := []byte(`{"hooks": {"PreToolUse": [
+	two := []byte(`{"disableSkillShellExecution": true, "hooks": {"PreToolUse": [
 		{"matcher": "Bash", "hooks": [{` + execForm + `}]},
 		{"matcher": "*", "hooks": [{` + execForm + `, "onFailure": "block"}]}]}}`)
 	if p := CheckPosture(Settings{Managed: [][]byte{two}}, "dev-agent", func(string) bool { return true }); !p.Pass {
 		t.Fatalf("want a pass: %v", p.Reasons)
 	}
-	near := []byte(`{"hooks": {"PreToolUse": [
+	near := []byte(`{"disableSkillShellExecution": true, "hooks": {"PreToolUse": [
 		{"matcher": "Bash", "hooks": [{` + execForm + `}]},
 		{"matcher": "Bash", "hooks": [{` + execForm + `, "onFailure": "block"}]}]}}`)
 	p := CheckPosture(Settings{Managed: [][]byte{near}}, "dev-agent", func(string) bool { return true })

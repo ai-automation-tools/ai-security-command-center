@@ -196,7 +196,9 @@ func gitBranch(dir string) string {
 	return ref
 }
 
-// hookDeny is the PreToolUse answer that blocks a call and shows Claude the reason.
+// hookDeny is the PreToolUse answer that blocks a call and shows Claude the reason. It answers
+// PreSkillShellCommand too: that event takes the PreToolUse format, hookEventName included, from a
+// script that serves both.
 func hookDeny(reason string) any {
 	return map[string]any{"hookSpecificOutput": map[string]any{
 		"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "ascc: " + reason,

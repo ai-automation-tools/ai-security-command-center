@@ -112,6 +112,7 @@ plainly: *"A policy hook with a wrong path or a crashing script then lets everyt
 | **`EndConversation`** | The only tool PreToolUse never fires for | not policy-relevant |
 | **Hook removed or disabled** | Hooks merge across user, project, local and managed settings. Anyone who can edit the non-managed files, or set `disableAllHooks` there, turns enforcement off. Managed settings plus `allowManagedHooksOnly` prevent that | `enforced` only from managed settings; otherwise `observed` at best |
 | **Subagents** | Hooks fire inside subagents and add `agent_id` / `agent_type` | `enforced` |
+| **A skill's shell commands** (added 2026-11-30) | The `` !`<command>` `` lines a skill or custom command runs as it loads never reach PreToolUse. From 2.1.332 the `PreSkillShellCommand` event sees them; see [below](#-skill-shell-commands-preskillshellcommand) | `enforced` only with the hook on that event too, or skill shell switched off in managed settings |
 
 ## 🧾 Registering the hook
 
@@ -142,6 +143,50 @@ in managed settings for real enforcement:
 
 `${CLAUDE_PROJECT_DIR}` is substituted into `command` and every `args` element, if ascc needs to find a
 repo-local registry. Hooks run with the user's own privileges and environment.
+
+## 🧩 Skill shell commands (PreSkillShellCommand)
+
+**Source:** the hooks reference's PreSkillShellCommand section, <https://code.claude.com/docs/en/hooks>, the
+skills page, <https://code.claude.com/docs/en/skills>, and the settings reference's
+`disableSkillShellExecution` entry, <https://code.claude.com/docs/en/settings-reference>, all read on
+2026-11-30; the changelog entry for **2.1.332** (2026-11-25), <https://code.claude.com/docs/en/changelog>.
+Not yet tried against a live session.
+
+A skill or custom command can run shell commands as it loads: `` !`<command>` `` inline, or a ` ```! ` block.
+Their output is pasted into the prompt. **PreToolUse doesn't fire for them**, in the docs' words: *"`PreToolUse`
+hooks don't fire for injected commands that run as the skill loads."* Claude Code's own permission rules check
+them first, and a deny rule aborts the skill; what passes runs with no hook at all before 2.1.332. From
+**2.1.332** the `PreSkillShellCommand` event runs before each one. An older version ignores the event and opens
+each session with `Unknown hook event "PreSkillShellCommand" was ignored`, and runs the commands unchecked.
+
+The payload has the common fields (`session_id`, `cwd`, `hook_event_name`, `permission_mode`, …) and:
+
+| Field | Notes for ascc |
+|:---|:---|
+| `tool_name` | `Bash` or `PowerShell`: the tool that runs the command, picked from the skill's `shell` key and what the machine has |
+| `tool_input.command` | The command as it would run. The same field the `Bash` and `PowerShell` tools carry, so ascc parses it the same way |
+| `tool_use_id` | Names no tool call in the transcript |
+| `command_name`, `command_source`, `invoked_by` | The skill's name, where it comes from (`userSettings`, `projectSettings`, `policySettings`, `plugin`, `builtin`) and who invoked it. ascc doesn't use them: a skill's name is the skill author's to choose |
+
+Blocking uses the PreToolUse format. *"To use one script on both events, leave `hookEventName` as
+`PreToolUse`"*, which is what ascc sends. Exit 2, `permissionDecision: "deny"` or a top-level
+`decision: "block"` stops the command; the skill still loads, and Claude reads
+`[not run: blocked by hook: <reason>]` in its place. `ask`, `defer` and `updatedInput` block too; a hook can't
+approve or change a command. `"onFailure": "block"` works as on PreToolUse, and without it a hook that fails or
+times out lets the command run. The matcher filters on `tool_name`; the docs suggest `Bash|PowerShell`, and
+ascc's setup uses `*`, which covers both.
+
+**The other way to close it:** `"disableSkillShellExecution": true` replaces every such command with
+`[shell command execution disabled by policy]` for skills from user, project, plugin and additional-directory
+sources. It can be set in any settings file, and *"a `true` in managed settings can't be overridden by `false`
+elsewhere"*. It doesn't reach bundled skills or skills deployed through managed settings.
+
+**What ascc does with it:** `ascc hook claude-code` takes a `PreSkillShellCommand` payload, refuses one whose
+tool isn't `Bash` or `PowerShell` or that has no command (exit 2), and otherwise decides it as the same tool
+call: same resource, same features, same audit line. `ascc posture claude-code` passes an agent only when its
+managed registration enforces on this event as well, or managed settings set `disableSkillShellExecution` to
+`true`. In auto mode a skill command that needs approval doesn't run as the skill loads; Claude may run it
+afterwards as an ordinary tool call, which PreToolUse sees.
 
 ## ➡️ What this means for Slice 2
 
