@@ -23,10 +23,19 @@ type Posture struct {
 	Reasons []string
 }
 
+// The two hook events ascc answers. PreToolUse sees Claude's tool calls; PreSkillShellCommand sees the
+// shell commands a skill or custom command runs as it loads (`!` lines), which PreToolUse never does.
+const (
+	EventPreToolUse        = "PreToolUse"
+	EventSkillShellCommand = "PreSkillShellCommand"
+)
+
 // CheckPosture reports whether the ascc hook for agent is registered where the agent's user can't
 // remove it and in a form that can't fail open: in managed settings, on every tool, in exec form,
-// with "onFailure": "block", with nothing switching hooks off. resolves says whether a hook's
-// command is an executable on this machine.
+// with "onFailure": "block", with nothing switching hooks off. It needs that registration on
+// PreToolUse, and again on PreSkillShellCommand unless managed settings switch skill shell commands
+// off with "disableSkillShellExecution": true. resolves says whether a hook's command is an
+// executable on this machine.
 //
 // Anything it can't read counts against the agent: a pass is a claim, and ascc doesn't claim coverage
 // it can't show. The reasons never repeat a settings value other than a matcher, because a settings
@@ -34,11 +43,10 @@ type Posture struct {
 //
 // ponytail: it reads the managed settings files only. A server-managed or MDM policy replaces them
 // and can't be seen from here, and neither can the permission mode or the Claude Code version
-// (FR-RT-05). Callers say so next to a pass.
+// (FR-RT-05; PreSkillShellCommand needs 2.1.332). Callers say so next to a pass.
 func CheckPosture(s Settings, agent string, resolves func(command string) bool) Posture {
 	p := Posture{Agent: agent}
-	var best []string // the defects of the managed registration that has the fewest
-	found := false
+	skillShellOff, skillShellOn := false, false
 	for _, raw := range s.Managed {
 		var doc map[string]any
 		if json.Unmarshal(raw, &doc) != nil || doc == nil {
@@ -49,55 +57,96 @@ func CheckPosture(s Settings, agent string, resolves func(command string) bool) 
 		if v, set := doc["disableAllHooks"]; set && v != false {
 			p.Reasons = append(p.Reasons, "disableAllHooks is set in managed settings, which switches every hook off")
 		}
-		for _, defects := range registrations(doc, agent, resolves) {
+		// The other way round here: only a real true switches skill shell commands off, and only when no
+		// managed file sets the key to anything else, since the drop-ins merge over one another.
+		if v, set := doc["disableSkillShellExecution"]; set {
+			skillShellOff, skillShellOn = skillShellOff || v == true, skillShellOn || v != true
+		}
+	}
+	p.Reasons = append(p.Reasons, hookReasons(s, EventPreToolUse, agent, resolves)...)
+	if !skillShellOff || skillShellOn {
+		p.Reasons = append(p.Reasons, hookReasons(s, EventSkillShellCommand, agent, resolves)...)
+	}
+	p.Pass = len(p.Reasons) == 0
+	return p
+}
+
+// hookReasons is why agent's hook on one event doesn't enforce: the defects of the managed
+// registration that has the fewest, or where the registration is instead. None means it enforces.
+func hookReasons(s Settings, event, agent string, resolves func(command string) bool) []string {
+	var best []string
+	found := false
+	for _, raw := range s.Managed {
+		var doc map[string]any
+		if json.Unmarshal(raw, &doc) != nil { // CheckPosture has said so already
+			continue
+		}
+		for _, defects := range registrations(doc, event, agent, resolves) {
 			if !found || len(defects) < len(best) {
 				best, found = defects, true
 			}
 		}
 	}
 	if found {
-		p.Reasons = append(p.Reasons, best...)
-	} else {
-		var elsewhere []string
-		for _, layer := range []struct {
-			name string
-			raw  []byte
-		}{{"user", s.User}, {"project", s.Project}, {"local", s.Local}} {
-			var doc map[string]any
-			if json.Unmarshal(layer.raw, &doc) == nil && len(registrations(doc, agent, nil)) > 0 {
-				elsewhere = append(elsewhere, layer.name)
-			}
-		}
-		if len(elsewhere) > 0 {
-			p.Reasons = append(p.Reasons, fmt.Sprintf("the hook for agent %q is registered only in %s settings, which the agent's user can edit or switch off; register it in managed settings",
-				agent, strings.Join(elsewhere, " and ")))
-		} else {
-			p.Reasons = append(p.Reasons, fmt.Sprintf("no ascc hook for agent %q is registered in managed settings", agent))
+		return best
+	}
+	var elsewhere []string
+	for _, layer := range []struct {
+		name string
+		raw  []byte
+	}{{"user", s.User}, {"project", s.Project}, {"local", s.Local}} {
+		var doc map[string]any
+		if json.Unmarshal(layer.raw, &doc) == nil && len(registrations(doc, event, agent, nil)) > 0 {
+			elsewhere = append(elsewhere, layer.name)
 		}
 	}
-	p.Pass = len(p.Reasons) == 0
-	return p
+	switch {
+	case len(elsewhere) > 0:
+		return []string{fmt.Sprintf("the %s for agent %q is registered only in %s settings, which the agent's user can edit or switch off; register it in managed settings",
+			hookName(event), agent, strings.Join(elsewhere, " and "))}
+	case event == EventSkillShellCommand:
+		return []string{fmt.Sprintf(`no ascc hook for agent %q is registered on PreSkillShellCommand in managed settings, and they don't set "disableSkillShellExecution": true, so the shell commands a skill runs as it loads get no decision`, agent)}
+	}
+	return []string{fmt.Sprintf("no ascc hook for agent %q is registered in managed settings", agent)}
 }
 
-// registrations finds every PreToolUse handler in one settings file that runs
+// hookName is how a reason names the registration on one event. PreToolUse's keeps the plain name it
+// had before there were two.
+func hookName(event string) string {
+	if event == EventPreToolUse {
+		return "hook"
+	}
+	return event + " hook"
+}
+
+// registrations finds every handler on one event in one settings file that runs
 // `ascc hook claude-code --agent <agent>`, and returns each one's defects (none when it enforces).
 // Keys are matched exactly, as Claude Code matches them: "onfailure" is not "onFailure".
-func registrations(doc map[string]any, agent string, resolves func(command string) bool) [][]string {
+func registrations(doc map[string]any, event, agent string, resolves func(command string) bool) [][]string {
 	var out [][]string
-	asccHooks(doc, func(hookFor string, group, handler map[string]any, command string, exec bool) {
-		if hookFor != agent {
+	asccHooks(doc, func(on, hookFor string, group, handler map[string]any, command string, exec bool) {
+		if on != event || hookFor != agent {
 			return
 		}
-		out = append(out, defects(agent, group, handler, command, exec, resolves))
+		out = append(out, defects(on, agent, group, handler, command, exec, resolves))
 	})
 	return out
 }
 
-// asccHooks calls fn for every PreToolUse handler in one settings file that runs
-// `ascc hook claude-code`, with the agent it speaks for ("" when the hook would refuse its arguments).
-func asccHooks(doc map[string]any, fn func(agent string, group, handler map[string]any, command string, exec bool)) {
+// asccHooks calls fn for every PreToolUse and PreSkillShellCommand handler in one settings file that
+// runs `ascc hook claude-code`, with its event and the agent it speaks for ("" when the hook would
+// refuse its arguments).
+func asccHooks(doc map[string]any, fn func(event, agent string, group, handler map[string]any, command string, exec bool)) {
 	hooks, _ := doc["hooks"].(map[string]any)
-	groups, _ := hooks["PreToolUse"].([]any)
+	for _, event := range []string{EventPreToolUse, EventSkillShellCommand} {
+		groups, _ := hooks[event].([]any)
+		eachAsccHook(groups, func(agent string, group, handler map[string]any, command string, exec bool) {
+			fn(event, agent, group, handler, command, exec)
+		})
+	}
+}
+
+func eachAsccHook(groups []any, fn func(agent string, group, handler map[string]any, command string, exec bool)) {
 	for _, g := range groups {
 		group, _ := g.(map[string]any)
 		handlers, _ := group["hooks"].([]any)
@@ -127,10 +176,10 @@ func asccHooks(doc map[string]any, fn func(agent string, group, handler map[stri
 }
 
 // defects lists what stops one registration enforcing; none means it does.
-func defects(agent string, group, handler map[string]any, command string, exec bool, resolves func(command string) bool) []string {
+func defects(event, agent string, group, handler map[string]any, command string, exec bool, resolves func(command string) bool) []string {
 	out := []string{}
 	add := func(format string, a ...any) {
-		out = append(out, "the managed hook for agent \""+agent+"\": "+fmt.Sprintf(format, a...))
+		out = append(out, "the managed "+hookName(event)+" for agent \""+agent+"\": "+fmt.Sprintf(format, a...))
 	}
 	// "*", "" and no matcher at all fire on every tool; anything else is a list or a regex.
 	if m, set := group["matcher"]; set && m != "*" && m != "" {

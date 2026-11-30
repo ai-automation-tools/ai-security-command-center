@@ -18,7 +18,7 @@ import (
 )
 
 // postureNote goes next to every pass: a pass is only as wide as what ascc could read.
-const postureNote = "posture: checked the managed settings files only. A server-managed or MDM policy replaces them, and ascc can't see one."
+const postureNote = "posture: checked the managed settings files only. A server-managed or MDM policy replaces them, and ascc can't see one, nor the Claude Code version: skill shell commands reach the hook only from 2.1.332."
 
 // settingsPaths says where the Claude Code settings layers are. ascc only ever reads them.
 type settingsPaths struct{ managed, user, project *string }

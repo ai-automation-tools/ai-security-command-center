@@ -74,7 +74,7 @@
     {
       "id": "ai-security-command-center-posture",
       "name": "AI Security Command Center: Hook Posture Check",
-      "description": "Runs `ascc posture claude-code` and fails the run when a Claude Code agent in the ascc registry has a hook that doesn't enforce: not in managed settings, a matcher other than `*`, no `\"onFailure\": \"block\"`, not exec form, something switching it off, or the binary missing. It prints the reason for each agent. Reads the settings files and never writes them. Makes no network call. Needs the ascc binary, built with Go 1.26 or newer, and a folder set up as the README's quick start shows.",
+      "description": "Runs `ascc posture claude-code` and fails the run when a Claude Code agent in the ascc registry has a hook that doesn't enforce: not in managed settings, a matcher other than `*`, no `\"onFailure\": \"block\"`, not exec form, something switching it off, the binary missing, or no such hook on `PreSkillShellCommand` too while skill shell commands are on, so a skill's `!` lines run with no decision. It prints the reason for each agent. Reads the settings files and never writes them. Makes no network call. Needs the ascc binary, built with Go 1.26 or newer, and a folder set up as the README's quick start shows.",
       "category": "monitoring",
       "tags": [
         "ai-security-command-center",
@@ -92,7 +92,7 @@
         "macos"
       ],
       "path": "templates/ai-security-command-center-posture.json",
-      "sha256": "9aa9d35a37aa4b55c2f90b76fbaad1f255c5457e307f924d3093963d622c5718"
+      "sha256": "9def39ec19132228fa31be81398ee81b62406d7463009b5c4b8fcff7c1174eac"
     }
   ],
   "packs": [
@@ -107,7 +107,7 @@
         "ai-security-command-center-inventory"
       ],
       "path": "packs/ai-security-command-center.json",
-      "sha256": "05fa20f148a229db5f5b1fc150e0bb64496c49c9c8db8d3075e2a4722b51d39d"
+      "sha256": "4721171e32cf16a42df3f0eb0629842b9f91edfa9cd1028dd408842c63e56b54"
     }
   ]
 }

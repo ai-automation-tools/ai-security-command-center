@@ -138,14 +138,15 @@ func templates() []template {
 			Name: "AI Security Command Center: Hook Posture Check",
 			Description: "Runs `ascc posture claude-code` and fails the run when a Claude Code agent in the ascc registry has a " +
 				"hook that doesn't enforce: not in managed settings, a matcher other than `*`, no `\"onFailure\": \"block\"`, " +
-				"not exec form, something switching it off, or the binary missing. It prints the reason for each agent. " +
-				"Reads the settings files and never writes them." + needs,
+				"not exec form, something switching it off, the binary missing, or no such hook on `PreSkillShellCommand` " +
+				"too while skill shell commands are on, so a skill's `!` lines run with no decision. It prints the reason " +
+				"for each agent. Reads the settings files and never writes them." + needs,
 			Category: "monitoring", Tags: []string{"posture", "hooks"}, Icon: "ShieldAlert",
 			Trigger:         trigger{"schedule", "0 7 * * *"},
 			CommandTemplate: `"{{asccPath}}" posture claude-code --registry "{{asccDir}}/ascc.registry.json" --project "{{projectDir}}"`,
 			Parameters:      []param{asccPath, asccDir, projectDir},
 			Execution:       execution{TimeoutSec: 60},
-			Version:         "0.1.0",
+			Version:         "0.2.0",
 		}),
 		with(template{
 			ID:   prefix + "-discover",

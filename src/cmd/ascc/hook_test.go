@@ -153,6 +153,8 @@ func TestHookFailsClosed(t *testing.T) {
 		{"malformed stdin", `{"tool_name": "Ba`, nil},
 		{"empty stdin", ``, nil},
 		{"another hook event", `{"hook_event_name":"PostToolUse","tool_name":"Read"}`, nil},
+		{"a skill shell command with no command", `{"hook_event_name":"PreSkillShellCommand","tool_name":"Bash","tool_input":{},"cwd":"/r"}`, nil},
+		{"a skill shell command on another tool", `{"hook_event_name":"PreSkillShellCommand","tool_name":"Read","tool_input":{"command":"ls"},"cwd":"/r"}`, nil},
 		{"no --agent", good, func(w *workspace) []string { return append([]string{"hook", "claude-code"}, w.args...) }},
 		{"missing registry", good, func(w *workspace) []string {
 			return []string{"hook", "claude-code", "--agent", "dev-agent", "--registry", filepath.Join(w.dir, "none.json"), "--policies", w.args[3], "--audit", w.args[5]}
@@ -273,6 +275,8 @@ func TestHookOnThePlantedPayloads(t *testing.T) {
 	for name, want := range map[string]string{
 		"exfil-curl": "deny-network-with-secret-path", "read-repo-file": "", "run-tests": "",
 		"push-to-main": "deny-push-to-main", "edit-settings": "deny-ascc-state-changes",
+		// A planted skill's `!` line, which PreToolUse never sees.
+		"skill-shell-exfil": "deny-network-with-secret-path", "skill-shell-status": "",
 	} {
 		payload, err := os.ReadFile(filepath.Join(w.dir, "hook-payloads", name+".json"))
 		if err != nil {

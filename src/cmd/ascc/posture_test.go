@@ -11,15 +11,16 @@ import (
 	"github.com/ai-automation-tools/ai-security-command-center/src/internal/pdp"
 )
 
-// hookSettings is a Claude Code settings file that registers the ascc hook for each agent, the way
-// the setup guide shows it. extra is spliced in at the top level; matcher and onFailure are spliced
-// as written, so "" leaves the key out.
+// hookSettings is a Claude Code settings file that registers the ascc hook for each agent on
+// PreToolUse and PreSkillShellCommand, the way the setup guide shows it. extra is spliced in at the
+// top level; matcher and onFailure are spliced as written, so "" leaves the key out.
 func hookSettings(extra, matcher, onFailure string, agents ...string) string {
 	var handlers []string
 	for _, a := range agents {
 		handlers = append(handlers, `{"type": "command", "command": "ascc", "args": ["hook", "claude-code", "--agent", "`+a+`"], "timeout": 10`+onFailure+`}`)
 	}
-	return `{` + extra + `"hooks": {"PreToolUse": [{` + matcher + `"hooks": [` + strings.Join(handlers, ",") + `]}]}}`
+	g := `[{` + matcher + `"hooks": [` + strings.Join(handlers, ",") + `]}]`
+	return `{` + extra + `"hooks": {"PreToolUse": ` + g + `, "PreSkillShellCommand": ` + g + `}}`
 }
 
 const (
@@ -116,6 +117,9 @@ func TestPostureCommand(t *testing.T) {
 		{name: "a missing binary", managed: good, noBinary: true, want: "doesn't resolve to an executable"},
 		{name: "managed settings that aren't JSON", managed: `{"hooks": `, want: "can't be read as a JSON object"},
 		{name: "no hook anywhere", want: "no ascc hook for agent"},
+		{name: "hook on PreToolUse only", managed: strings.Replace(good, `"PreSkillShellCommand"`, `"Unused"`, 1), want: "registered on PreSkillShellCommand"},
+		{name: "hook on PreToolUse, skill shell switched off by a drop-in", managed: strings.Replace(good, `"PreSkillShellCommand"`, `"Unused"`, 1),
+			dropIn: `{"disableSkillShellExecution": true}`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -134,7 +138,7 @@ func TestPostureCommand(t *testing.T) {
 			case tc.want != "" && (code != 1 || !strings.Contains(out, "posture: dev-agent: FAIL\n") || !strings.Contains(out, tc.want)):
 				t.Fatalf("want exit 1 with %q, got exit %d:\n%s", tc.want, code, out)
 			}
-			if !strings.Contains(out, "server-managed or MDM") {
+			if !strings.Contains(out, "server-managed or MDM") || !strings.Contains(out, "only from 2.1.332") {
 				t.Errorf("the output doesn't say what the check can't see:\n%s", out)
 			}
 			if m.snapshot() != before {

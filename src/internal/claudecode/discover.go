@@ -123,7 +123,7 @@ func Discover(files map[string][]byte, reg *pdp.Registry, version string, when t
 		if v, set := doc["disableAllHooks"]; set && v != false && s != nil {
 			s.disabled = true
 		}
-		asccHooks(doc, func(agent string, group, handler map[string]any, command string, exec bool) {
+		asccHooks(doc, func(event, agent string, group, handler map[string]any, command string, exec bool) {
 			switch {
 			case registered[agent]:
 			case pdp.ValidName(agent):
@@ -132,8 +132,9 @@ func Discover(files map[string][]byte, reg *pdp.Registry, version string, when t
 				return // a hook that speaks for nobody governs nothing
 			}
 			// A hook that can't block (a narrow matcher, no onFailure, async) doesn't make the setup
-			// governed, or one dead line would take a setup off the report.
-			if s != nil && len(defects(agent, group, handler, command, exec, nil)) == 0 {
+			// governed, or one dead line would take a setup off the report. Nor does one that sees only
+			// skill shell commands.
+			if s != nil && event == EventPreToolUse && len(defects(event, agent, group, handler, command, exec, nil)) == 0 {
 				s.hooked = true
 			}
 		})

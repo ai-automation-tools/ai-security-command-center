@@ -10,7 +10,8 @@ AI Security Command Center (`ascc`) is a policy decision point for AI agents. Th
 - `decide` evaluates a request (principal agent, action, resource, context) against Cedar policies in
   `policies/*.cedar` and an agent registry in `ascc.registry.json`. Default deny. Every answer carries the
   determining policy ids and a plain-English reason.
-- `hook claude-code` is a Claude Code PreToolUse hook. It reads the hook payload on stdin, maps it to a request
+- `hook claude-code` is a Claude Code PreToolUse and PreSkillShellCommand hook (the second sees a skill's
+  `!` shell commands, which PreToolUse never does). It reads the hook payload on stdin, maps it to a request
   (`action = "runtime.tool_use"`, `resource = Tool::"claude-code/<tool>"`, parsed command features in context)
   and blocks denied calls. **Any error is a deny.**
 - Every decision appends a line to a hash-chained JSONL audit log; `audit verify` names the first line that was
@@ -19,7 +20,8 @@ AI Security Command Center (`ascc`) is a policy decision point for AI agents. Th
   `kill` prints the identities the agent uses; ascc can't stop those, a person rotates or revokes them.
 - `posture claude-code` reads the Claude Code settings layers, never writes them, and reports per agent whether
   its hook is registered so that it enforces: in managed settings, matcher `*`, `"onFailure": "block"`, exec
-  form, nothing switching it off, binary present.
+  form, nothing switching it off, binary present, on PreToolUse and again on PreSkillShellCommand unless
+  managed settings set `"disableSkillShellExecution": true`.
 - `discover` searches a folder for the agent config files it knows and reports every Claude Code setup, hook
   agent and MCP server the registry doesn't list as an `unmonitored` identity with an `ascc/unregistered`
   finding, plus credential-looking variable names as candidate identities. Names only, never a value.
@@ -53,7 +55,7 @@ decision goes in as an ADR amendment there, never as a quiet code change.
   `github.com/ai-automation-tools/ai-security-command-center`. Code lives under `src/`: the CLI in
   `src/cmd/ascc/`, packages in `src/internal/<name>/`. Tests are `_test.go` files next to the code, using
   `testing` only (table tests; no testify).
-- Cedar via `github.com/cedar-policy/cedar-go` **v1.9.1** (ADR-03; Dependabot moved it from v1.9.0, the version confirmed against the Rust reference in
+- Cedar via `github.com/cedar-policy/cedar-go` **v1.9.3** (ADR-03; Dependabot moved it from v1.9.0, the version confirmed against the Rust reference in
   `docs/reports/2026-cedar-go-check.md`). It is why `go.mod` says 1.26. Load policies with `NewPolicyListFromBytes` and key each by its `@id` (reject missing or
   duplicate ids). Its schema validator is experimental (`x/exp/schema/validate`): it is called only from
   `newValidator` and `checkPolicy` in `src/internal/pdp/pdp.go`. `santhosh-tekuri/jsonschema/v6` is a test-only
@@ -72,7 +74,7 @@ decision goes in as an ADR amendment there, never as a quiet code change.
   `schema.cedar` there is the built-in Cedar schema: a new context feature or entity attribute is added to it
   first, then to the fixtures. `examples/` holds the sample registry, policies, requests and hook payloads the
   tests and the README both run.
-- `src/internal/claudecode` maps a PreToolUse payload to a PDP request and parses the command features
+- `src/internal/claudecode` maps a PreToolUse or PreSkillShellCommand payload to a PDP request and parses the command features
   (`path_in_repo`, `network`, `touches_secret_path`, `touches_ascc_state`, `git_push_target`). A new feature gets
   a row in its table test for `Bash` and for `PowerShell`. `src/internal/audit` seals and verifies the chain.
 - `src/internal/claudecode/posture.go` is the posture check: settings bytes in, pass or reasons out. It matches
