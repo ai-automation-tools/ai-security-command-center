@@ -96,6 +96,8 @@ MVP feature 4, added by the 2026-11-09 requirements review. Three read-only comm
 
 Nothing below blocks go-live.
 
+- [ ] `small` **Move the workflows to the current majors of `actions/checkout` and `actions/setup-go`.** The workflows use `checkout@v4` (8 uses) and `setup-go@v5` (7 uses); the latest are v7.0.1 (<https://github.com/actions/checkout/releases>) and v7.1.0 (<https://github.com/actions/setup-go/releases>), and `dependabot.yml` ignores majors, so no PR will ever propose them. The v7.0.0 notes list an ESM migration and no behaviour change, but read them again before the bump. Where: `.github/workflows/*.yml` (a hold path for the org sweep). Done when: every `uses:` line is on the current major, `go-version-file: go.mod` still resolves, and CI is green on Linux and Windows.
+
 ## 🧩 Next slices
 
 The plan's Phase 1 ([plan/h-roadmap.md](product/plan/h-roadmap.md)), in its own order. Detail behind each in
