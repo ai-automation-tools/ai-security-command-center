@@ -37,12 +37,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout (source of truth)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: source
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: source/go.mod
 
@@ -62,7 +62,7 @@ jobs:
           fi
 
       - name: Checkout the site repo (publish target)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ai-automation-tools/ai-security-command-center-site
           ssh-key: ${{ secrets.SITE_ORG_DEPLOY_KEY }}
