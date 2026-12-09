@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/README.md"><strong>Explore the docs »</strong></a>
+  <a href="https://ai-security-command-center.ai-automation-tools.dev/docs/"><strong>Explore the docs »</strong></a>
 </p>
 
 <p align="center">
@@ -54,12 +54,12 @@ ASCC (`ascc`) puts one policy decision point in front of the agent:
 | Command | Status | What it does |
 |:---|:---|:---|
 | **`decide`** | works | Evaluates a request (agent, action, resource, context) against Cedar policies and an agent registry. Default deny, with the policy ids and a plain-English reason for every answer. |
-| **`hook claude-code`** | works | Runs as a Claude Code `PreToolUse` and `PreSkillShellCommand` hook: asks the policies before every tool call and every shell command a skill runs as it loads, blocks the denied ones and records every decision. Any error blocks the call. [Setup guide](docs/guides/claude-code-setup.md). |
+| **`hook claude-code`** | works | Runs as a Claude Code `PreToolUse` and `PreSkillShellCommand` hook: asks the policies before every tool call and every shell command a skill runs as it loads, blocks the denied ones and records every decision. Any error blocks the call. [Setup guide](https://ai-security-command-center.ai-automation-tools.dev/docs/claude-code-setup.html). |
 | **`audit verify`** | works | Checks the hash-chained log every decision lands in and names the first line that was edited, removed or reordered. `--expect-head <hash>` catches lines cut off the end. |
 | **`kill` / `revive`** | works | Suspends an agent so everything it asks for is denied, and brings it back. Both are audited. `kill` lists the identities the agent uses, which still work until you rotate or revoke them. |
-| **`posture claude-code`** | works | Reads the Claude Code settings files, never writes them, and says for each agent whether its hook is registered so that it enforces: in managed settings, matcher `*`, `"onFailure": "block"`, nothing switching it off, on `PreToolUse` and again on `PreSkillShellCommand` unless managed settings switch skill shell commands off. Each failure names its reason. [What it checks](docs/guides/claude-code-setup.md#posture). |
-| **`discover`** | works | Searches a folder for the agent config files it knows (Claude Code settings, `.mcp.json`, `.claude.json` and the managed files) and reports what the registry doesn't list: a Claude Code setup with no ascc hook, a hook for an unregistered agent, an MCP server none of whose tools is listed. Variable names that look like credentials become candidate identities. It reads names only, never a value. [What it finds](docs/guides/claude-code-setup.md#discover). |
-| **`inventory`** | works | Writes the registry as an Agent Security Suite inventory document: the agents, and the service accounts, bots, CI jobs, OAuth apps and MCP servers they use. Findings name an agent with no owner or no policy, and an identity with no owner, an overdue credential, no agent using it, or a stopped agent still holding it. `--import <file>` merges identities from another suite tool's document. Each agent's label is computed from evidence, never declared: `unmonitored` when the hook has recorded nothing for it, `observed` when it has but the posture check doesn't pass, `enforced` only with both. [The identity list](docs/guides/claude-code-setup.md#identities). |
+| **`posture claude-code`** | works | Reads the Claude Code settings files, never writes them, and says for each agent whether its hook is registered so that it enforces: in managed settings, matcher `*`, `"onFailure": "block"`, nothing switching it off, on `PreToolUse` and again on `PreSkillShellCommand` unless managed settings switch skill shell commands off. Each failure names its reason. [What it checks](https://ai-security-command-center.ai-automation-tools.dev/docs/claude-code-setup.html#7-check-the-registration-enforces). |
+| **`discover`** | works | Searches a folder for the agent config files it knows (Claude Code settings, `.mcp.json`, `.claude.json` and the managed files) and reports what the registry doesn't list: a Claude Code setup with no ascc hook, a hook for an unregistered agent, an MCP server none of whose tools is listed. Variable names that look like credentials become candidate identities. It reads names only, never a value. [What it finds](https://ai-security-command-center.ai-automation-tools.dev/docs/claude-code-setup.html#8-find-what-isnt-registered). |
+| **`inventory`** | works | Writes the registry as an Agent Security Suite inventory document: the agents, and the service accounts, bots, CI jobs, OAuth apps and MCP servers they use. Findings name an agent with no owner or no policy, and an identity with no owner, an overdue credential, no agent using it, or a stopped agent still holding it. `--import <file>` merges identities from another suite tool's document. Each agent's label is computed from evidence, never declared: `unmonitored` when the hook has recorded nothing for it, `observed` when it has but the posture check doesn't pass, `enforced` only with both. [The identity list](https://ai-security-command-center.ai-automation-tools.dev/docs/claude-code-setup.html#9-list-the-identities-the-agents-use). |
 
 The browser demo runs the same Go core as WebAssembly on a planted setup: the injected `curl` call shows as
 denied on first load, and you can edit the policy, replay the calls, edit the audit log and flip the kill switch.
@@ -140,7 +140,7 @@ The first line is the answer Claude Code blocks the call on. An allowed call pri
 permission rules still apply. After the kill, everything `dev-agent` asks for is denied until
 `../bin/ascc revive dev-agent`.
 
-To put it in front of a real agent, follow the [Claude Code setup guide](docs/guides/claude-code-setup.md).
+To put it in front of a real agent, follow the [Claude Code setup guide](https://ai-security-command-center.ai-automation-tools.dev/docs/claude-code-setup.html).
 
 ### Commands and flags
 
@@ -203,7 +203,7 @@ ascc sees a tool call only when Claude Code runs its hook, and judges a shell co
 
 The inventory says how far each agent is covered, from evidence and never from a declaration: `unmonitored`
 when the hook has recorded nothing for it, `observed` when it has but the posture check doesn't pass, `enforced`
-only with both. The [setup guide's limits table](docs/guides/claude-code-setup.md#limits) has the full list and
+only with both. The [setup guide's limits table](https://ai-security-command-center.ai-automation-tools.dev/docs/claude-code-setup.html#what-this-doesnt-cover) has the full list and
 what to do about each.
 
 ## ⚖️ Responsible use
@@ -241,7 +241,7 @@ never replaces what the registry declares.
 
 | Folder | What's inside |
 |:---|:---|
-| [**📚 docs/**](docs/README.md) | The roadmap, the changelog, the public-MVP spec and build plan, the full planning package and the resource library. |
+| [**📚 docs/**](docs/README.md) | The roadmap, the changelog, the public-MVP spec and build plan, the full planning package and the resource library. The user guides are on the [docs site](https://ai-security-command-center.ai-automation-tools.dev/docs/). |
 | [**🧩 src/**](src/) | The Go code: `cmd/ascc` is the CLI, `cmd/ascc-wasm` the browser build, `cmd/buildsite` the demo's build tool, `cmd/buildregistry` the Cronsole catalog's, and `internal/` holds the packages. Tests sit next to the code. `cmd/ascc-pdp` is the decision point as a service and `cmd/ascc-schema` the schema validator, both binaries of their own for the platform still being built. `spikes/pluginhost` is a prototype and `spikes/gatewayrun` the harness that ran agentgateway against a stub policy service, each in a Go module of its own. None of the four is part of `ascc`. |
 | [**🧪 examples/**](examples/) | A sample registry, Cedar policies, requests and hook payloads with fictional agents. The tests run these same files. |
 | [**🧱 deploy/**](deploy/compose/README.md) | The development stack for the platform still being built: a Compose file that starts Postgres, Keycloak, OpenBao, Jaeger, `ascc-pdp` and an egress placeholder on loopback. `ascc` needs none of it. |
