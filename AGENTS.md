@@ -229,11 +229,39 @@ listen and connect. Each one:
   Folders and doc file names are lowercase-kebab.
 - Commit messages: plain imperative sentences ("Add the decide command"), no Conventional Commit prefixes.
 
+## Docs site
+
+The user docs live on the site, not in this repo: <https://ai-security-command-center.ai-automation-tools.dev/docs/>,
+the `docs/` folder of the `ai-security-command-center-site` repo (cloned beside this one as
+`../ai-security-command-center-site`). One HTML page per guide, edited by hand; the sidebar is repeated in every
+page. This repo keeps the project docs: README, this file, `docs/ROADMAP.md`, `docs/CHANGELOG.md`, the spec, the
+plan and the reports.
+
+**A change needs a docs update** when it adds or changes behaviour a user sees; fixes a bug a page describes,
+works around or lists as a limit; adds, renames or removes a command, flag, exit code, output line, file
+location, registry field, setting or hook event; or changes the security model (what the hook sees, blocks or
+can't cover). Refactors, tests and changes no user can notice need none.
+
+| Page | Covers |
+|:---|:---|
+| [`index.html`](https://ai-security-command-center.ai-automation-tools.dev/docs/) | Introduction and the guide cards |
+| [`claude-code-setup.html`](https://ai-security-command-center.ai-automation-tools.dev/docs/claude-code-setup.html) | `ascc hook claude-code` and its registration on `PreToolUse` and `PreSkillShellCommand`, the sample payloads, `audit verify`, `kill` and `revive`, `posture claude-code`, `discover`, `identities` and `inventory --import`, and the limits table (*What this doesn't cover*): every gap the hook or the parser has |
+| [`pdp-service.html`](https://ai-security-command-center.ai-automation-tools.dev/docs/pdp-service.html) | `ascc-pdp`: its flags, `POST /pdp/v1/decide` and `/healthz`, the status and body for each failure, the timing, and what it doesn't cover |
+
+**How:** edit the pages in a worktree of the site repo, on a branch with exactly this PR's branch name, as the
+site's `AGENTS.md` says (a new `h2`/`h3` gets an `id`, `tabindex="-1"` and an outline entry; a new page goes in
+every page's sidebar). Open the site PR, link the two PRs both ways; the org PR sweep merges the site PR first.
+Links to the docs from this repo, the CLI's output or the demo go to the page (deep-link a heading's `id`),
+never to a Markdown copy.
+
+**Every PR body has a `Docs site:` line:** the site PR's link, or `no change` and why.
+
 ## What "done" means for a roadmap item
 
 1. The item's own text is true of the code, checked by running it.
 2. `gofmt -l .` prints nothing and `go vet`, `go test` and `go build` pass; new behaviour has a test.
-3. Anything the change made untrue is fixed: `README.md`, `docs/`, this file.
+3. Anything the change made untrue is fixed: `README.md`, `docs/`, this file, and the docs site pages
+   (*Docs site* above).
 4. `docs/CHANGELOG.md` has a line for it, tagged with the roadmap phase in italics, in the same commit that flips
    the box to `- [x]` with a dated note.
 5. It's on a `roadmap/auto-<date>` branch with a PR into `main`. Never push to `main`.

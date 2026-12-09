@@ -12,7 +12,7 @@ When it returns, relay its table, deny-to-allow flips first. Then:
 
 - **Closed in the parser:** confirm the four checks in `AGENTS.md` pass and the new rows cover `Bash` and
   `PowerShell`.
-- **Documented:** confirm the limits table in `docs/guides/claude-code-setup.md` has the row.
+- **Documented:** confirm the limits table on the setup page (`docs/claude-code-setup.html` in the site repo, *Docs site* in `AGENTS.md`) has the row.
 - **Needs a decision:** list them for the owner; don't build them.
 
 No failing test is left in the tree, and no `docs/CHANGELOG.md` line is skipped for a parser change.

@@ -37,8 +37,8 @@ into the context Cedar decides on. A wrong feature is a wrong decision. Your out
    flip a decision? `ascc decide` on a matching request shows it.
 4. Sort each find into one bucket:
    - **Close it:** a small, general parser change with no new false positives. Make it, keep the row.
-   - **Document it:** inherent to judging text. Add a row to the limits table in
-     `docs/guides/claude-code-setup.md`; don't leave a failing test behind.
+   - **Document it:** inherent to judging text. Add a row to the limits table on the setup page,
+     `docs/claude-code-setup.html` in the site repo (*Docs site* in `AGENTS.md`); don't leave a failing test behind.
    - **Report only:** needs a design decision (a new feature, a schema change). Leave no code.
 5. Add each kept row for `Bash` and for `PowerShell`. Run the four checks from `AGENTS.md`.
 

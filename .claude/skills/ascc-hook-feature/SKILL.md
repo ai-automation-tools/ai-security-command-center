@@ -23,8 +23,8 @@ A feature is a fact about a tool call that Cedar can read. It crosses four layer
 5. **Policy.** If a sample policy should use it, follow the `ascc-cedar-policy` skill.
 6. **Audit.** The audit line stores parsed features. Confirm the new one holds no raw input: a Bool or a short
    normalised string, never a command, a path's contents or a token. `TestAuditHoldsNoRawInput` guards this.
-7. **Docs.** Update the feature list in `AGENTS.md`, and add what the feature can't see to the limits table in
-   `docs/guides/claude-code-setup.md`.
+7. **Docs.** Update the feature list in `AGENTS.md`, and add what the feature can't see to the limits table on the
+   setup page, `docs/claude-code-setup.html` in the site repo (*Docs site* in `AGENTS.md`).
 8. **Checks.** The four commands in `AGENTS.md`, then `GOOS=js GOARCH=wasm go build ./src/internal/... ./src/cmd/ascc-wasm`.
 
 ## Parser rules

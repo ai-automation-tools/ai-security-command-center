@@ -95,7 +95,8 @@ with one case isn't done.
 
    `policy_ids` holds the policies that decided. A deny with none is the default deny: no permit matched.
 7. **Run the four checks,** then fix any doc that quotes the policies, the tool list or the output
-   (`README.md`, `docs/guides/claude-code-setup.md`).
+   (`README.md`, and the [setup page](https://ai-security-command-center.ai-automation-tools.dev/docs/claude-code-setup.html) on the docs site, whose source is the
+   `ai-security-command-center-site` repo: see *Docs site* in `AGENTS.md`).
 
 ## What a policy can't do
 
@@ -104,7 +105,7 @@ with one case isn't done.
   that into a `.cedar` file.
 - **Promise more than the parser sees.** A rule on `network` or `touches_secret_path` judges command text, and
   command text can be dodged. If your rule has a known way round it, add it to the
-  [limits table](docs/guides/claude-code-setup.md#limits) in the setup guide, and to the README's
+  [limits table](https://ai-security-command-center.ai-automation-tools.dev/docs/claude-code-setup.html#what-this-doesnt-cover) in the setup guide, and to the README's
   [coverage section](README.md#-coverage-what-the-hook-sees-and-what-it-doesnt) if it changes the summary.
 
 ## Pull requests

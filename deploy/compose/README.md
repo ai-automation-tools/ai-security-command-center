@@ -55,7 +55,7 @@ docker compose --env-file .env -f deploy/compose/compose.yaml down -v     # stop
 
 | Service | On your machine | What is in it |
 |:---|:---|:---|
-| **`pdp`** | `http://127.0.0.1:8181` | [`ascc-pdp`](../../docs/guides/pdp-service.md) on the sample registry and policies in `examples/`, mounted read-only. Edit a file there and the next request sees it. |
+| **`pdp`** | `http://127.0.0.1:8181` | [`ascc-pdp`](https://ai-security-command-center.ai-automation-tools.dev/docs/pdp-service.html) on the sample registry and policies in `examples/`, mounted read-only. Edit a file there and the next request sees it. |
 | **`postgres`** | `127.0.0.1:15432` | PostgreSQL 18 with an empty database `ascc`, user `ascc`. The tables arrive with the registry service. |
 | **`keycloak`** | `http://127.0.0.1:18080` | Keycloak 26 in development mode with the realm `ascc-dev` imported from [`keycloak/ascc-dev-realm.json`](keycloak/ascc-dev-realm.json). The realm has no users and no clients yet. |
 | **`openbao`** | `http://127.0.0.1:18200` | OpenBao 2.7, which unseals itself with the key from `.env` and is initialised by [`openbao/dev-init.sh`](openbao/dev-init.sh), with KV v2 at `secret/` and transit at `transit/`. No key and no secret is created. |
@@ -146,7 +146,7 @@ stop your own stack first. CI runs it on Linux. It doesn't check the OTLP ports 
 ---
 
 <p align="center">
-  <a href="../../docs/guides/pdp-service.md">← The PDP as a service</a> ·
+  <a href="https://ai-security-command-center.ai-automation-tools.dev/docs/pdp-service.html">← The PDP as a service</a> ·
   <a href="../../docs/README.md">Docs home</a> ·
   <a href="../../docs/ROADMAP.md">Roadmap →</a>
 </p>
